@@ -11,6 +11,7 @@ import io.github.eduardosantiag0.kaizan_companion.features.handlers.commands.Res
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.PendingSelectionStore;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.SelectionKey;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.ToggleKeyboardFactory;
 import io.github.eduardosantiag0.kaizan_companion.utils.MessageFormatter;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
@@ -55,25 +56,35 @@ public class ResignCallbackHandler implements ICallbackHandler {
         SelectionKey key = new SelectionKey(chatId, messageId);
         String action = query.getData().split(":", 2)[1];
 
+        if ("submit".equals(action)) {
+            submit(key, chatId, messageId);
+            return;
+        }
+
+        List<ToggleKeyboardFactory.Option> options = selectionStore.optionsOrCompute(key, () -> loadOptions(chatId));
+        Set<String> selected = selectionStore.toggle(key, action);
+        notificationService.editKeyboard(chatId, messageId,
+                ToggleKeyboardFactory.build(PREFIX, options, selected, "✅ Cancel selected"));
+    }
+
+    private List<ToggleKeyboardFactory.Option> loadOptions(Long chatId) {
         TelegramChatEntity chatEntity = telegramChatRepository.findById(chatId).orElse(null);
         if (chatEntity == null) {
-            return;
+            return List.of();
         }
 
         List<AnalysisJobEntity> activeJobs = jobRepository.findByChatAndJobStatusIn(chatEntity, JobStatus.ACTIVE_STATUSES);
-
-        if ("submit".equals(action)) {
-            submit(key, activeJobs, chatId, messageId);
-            return;
-        }
-
-        Set<String> selected = selectionStore.toggle(key, action);
-        notificationService.editKeyboard(chatId, messageId, ResignCommandHandler.buildKeyboard(activeJobs, selected));
+        return activeJobs.stream().map(ResignCommandHandler::toOption).toList();
     }
 
-    private void submit(SelectionKey key, List<AnalysisJobEntity> activeJobs, Long chatId, Integer messageId) {
+    private void submit(SelectionKey key, Long chatId, Integer messageId) {
         Set<String> selected = selectionStore.get(key);
         selectionStore.clear(key);
+
+        TelegramChatEntity chatEntity = telegramChatRepository.findById(chatId).orElse(null);
+        List<AnalysisJobEntity> activeJobs = chatEntity == null
+                ? List.of()
+                : jobRepository.findByChatAndJobStatusIn(chatEntity, JobStatus.ACTIVE_STATUSES);
 
         List<AnalysisJobEntity> cancelled = new ArrayList<>();
         List<AnalysisJobEntity> failed = new ArrayList<>();

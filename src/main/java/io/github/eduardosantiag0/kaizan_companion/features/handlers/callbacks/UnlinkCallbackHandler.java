@@ -10,6 +10,7 @@ import io.github.eduardosantiag0.kaizan_companion.features.handlers.commands.Unl
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.PendingSelectionStore;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.SelectionKey;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.ToggleKeyboardFactory;
 import io.github.eduardosantiag0.kaizan_companion.utils.MessageFormatter;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
@@ -54,26 +55,33 @@ public class UnlinkCallbackHandler implements ICallbackHandler {
         SelectionKey key = new SelectionKey(chatId, messageId);
         String action = query.getData().split(":", 2)[1];
 
+        if ("submit".equals(action)) {
+            submit(key, chatId, messageId);
+            return;
+        }
+
+        List<ToggleKeyboardFactory.Option> options = selectionStore.optionsOrCompute(key, () -> loadOptions(chatId));
+        Set<String> selected = selectionStore.toggle(key, action);
+        notificationService.editKeyboard(chatId, messageId,
+                ToggleKeyboardFactory.build(PREFIX, options, selected, "✅ Unlink selected"));
+    }
+
+    private List<ToggleKeyboardFactory.Option> loadOptions(Long chatId) {
         TelegramChatEntity chatEntity = telegramChatRepository.findById(chatId).orElse(null);
         if (chatEntity == null) {
-            return;
+            return List.of();
         }
 
         UserInfoEntity userInfo = userInfoRepository.findByChat(chatEntity).orElse(null);
-
-        if ("submit".equals(action)) {
-            submit(key, chatEntity, userInfo, chatId, messageId);
-            return;
-        }
-
-        Set<String> selected = selectionStore.toggle(key, action);
-        List<String> linkedTargets = UnlinkCommandHandler.linkedTargets(chatEntity, userInfo);
-        notificationService.editKeyboard(chatId, messageId, UnlinkCommandHandler.buildKeyboard(linkedTargets, selected));
+        return UnlinkCommandHandler.toOptions(UnlinkCommandHandler.linkedTargets(chatEntity, userInfo));
     }
 
-    private void submit(SelectionKey key, TelegramChatEntity chatEntity, UserInfoEntity userInfo, Long chatId, Integer messageId) {
+    private void submit(SelectionKey key, Long chatId, Integer messageId) {
         Set<String> selected = selectionStore.get(key);
         selectionStore.clear(key);
+
+        TelegramChatEntity chatEntity = telegramChatRepository.findById(chatId).orElse(null);
+        UserInfoEntity userInfo = chatEntity == null ? null : userInfoRepository.findByChat(chatEntity).orElse(null);
 
         List<String> unlinked = new ArrayList<>();
 
@@ -92,7 +100,7 @@ public class UnlinkCallbackHandler implements ICallbackHandler {
             userInfoRepository.save(userInfo);
         }
 
-        if (selected.contains("drive")) {
+        if (selected.contains("drive") && chatEntity != null) {
             oAuthConnectionRepository.findByChat(chatEntity).ifPresent(oAuthConnectionRepository::delete);
             chatEntity.setDriveFolderId(null);
             chatEntity.setDriveLinked(false);

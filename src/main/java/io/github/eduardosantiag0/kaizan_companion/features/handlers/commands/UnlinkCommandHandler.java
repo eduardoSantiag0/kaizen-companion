@@ -87,11 +87,13 @@ public class UnlinkCommandHandler implements ICommandHandler {
         return targets;
     }
 
-    public static InlineKeyboardMarkup buildKeyboard(List<String> targets, Set<String> selected) {
-        List<ToggleKeyboardFactory.Option> options = targets.stream()
+    public static List<ToggleKeyboardFactory.Option> toOptions(List<String> targets) {
+        return targets.stream()
                 .map(target -> new ToggleKeyboardFactory.Option(target, MessageFormatter.unlinkOptionLabel(target)))
                 .toList();
+    }
 
-        return ToggleKeyboardFactory.build("unlink", options, selected, "✅ Unlink selected");
+    public static InlineKeyboardMarkup buildKeyboard(List<String> targets, Set<String> selected) {
+        return ToggleKeyboardFactory.build("unlink", toOptions(targets), selected, "✅ Unlink selected");
     }
 }

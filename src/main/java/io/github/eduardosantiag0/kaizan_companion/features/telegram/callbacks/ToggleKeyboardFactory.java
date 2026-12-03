@@ -32,7 +32,7 @@ public final class ToggleKeyboardFactory {
     }
 
     private static InlineKeyboardButton toggleButton(String prefix, Option option, boolean selected) {
-        String checkbox = selected ? "☑ " : "☐ ";
+        String checkbox = selected ? "● " : "○ ";
 
         return InlineKeyboardButton.builder()
                 .text(checkbox + option.label())

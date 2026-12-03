@@ -8,7 +8,6 @@ import io.github.eduardosantiag0.kaizan_companion.domain.repositories.TelegramCh
 import io.github.eduardosantiag0.kaizan_companion.domain.repositories.UserInfoRepository;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.PendingSelectionStore;
-import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.SelectionKey;
 import io.github.eduardosantiag0.kaizan_companion.support.TelegramFixtures;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
@@ -47,7 +46,7 @@ class UnlinkCallbackHandlerTest {
         OAuthConnectionEntity connection = mock(OAuthConnectionEntity.class);
         when(oAuthConnectionRepository.findByChat(chat)).thenReturn(Optional.of(connection));
 
-        selectionStore.toggle(new SelectionKey(1L, 42), "drive");
+        assertDoesNotThrow(() -> handler.handleCallback(TelegramFixtures.callbackQuery(1L, 42, "unlink:drive")));
 
         CallbackQuery query = TelegramFixtures.callbackQuery(1L, 42, "unlink:submit");
 

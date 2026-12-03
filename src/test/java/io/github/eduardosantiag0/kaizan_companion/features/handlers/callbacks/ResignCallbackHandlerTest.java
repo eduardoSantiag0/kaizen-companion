@@ -8,7 +8,6 @@ import io.github.eduardosantiag0.kaizan_companion.domain.repositories.TelegramCh
 import io.github.eduardosantiag0.kaizan_companion.features.analysis.JobCancellationService;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.PendingSelectionStore;
-import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.SelectionKey;
 import io.github.eduardosantiag0.kaizan_companion.support.TelegramFixtures;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
@@ -58,9 +57,39 @@ class ResignCallbackHandlerTest {
         verify(notificationService).editKeyboard(eq(1L), eq(42), argThat((InlineKeyboardMarkup markup) -> {
             List<InlineKeyboardButton> buttons = markup.getKeyboard().stream().flatMap(List::stream).toList();
             return buttons.stream().anyMatch(button ->
-                    button.getCallbackData().equals("resign:" + correlationId) && button.getText().startsWith("☑"));
+                    button.getCallbackData().equals("resign:" + correlationId) && button.getText().startsWith("●"));
         }));
         verify(jobCancellationService, never()).cancel(any());
+    }
+
+    @Test
+    void handleCallback_onSecondToggleOfTheSameMessage_doesNotHitTheDatabaseAgain() {
+        NotificationService notificationService = mock(NotificationService.class);
+        AnalysisJobRepository jobRepository = mock(AnalysisJobRepository.class);
+        TelegramChatRepository telegramChatRepository = mock(TelegramChatRepository.class);
+        JobCancellationService jobCancellationService = mock(JobCancellationService.class);
+        PendingSelectionStore selectionStore = new PendingSelectionStore();
+
+        ResignCallbackHandler handler = new ResignCallbackHandler(
+                notificationService, jobRepository, telegramChatRepository, jobCancellationService, selectionStore);
+
+        TelegramChatEntity chat = new TelegramChatEntity(1L, "Ana", "ana", "private", false);
+        UUID firstJobId = UUID.randomUUID();
+        UUID secondJobId = UUID.randomUUID();
+        AnalysisJobEntity firstJob = new AnalysisJobEntity(chat, Instant.now(), firstJobId);
+        firstJob.setJobStatus(JobStatus.IN_QUEUE);
+        AnalysisJobEntity secondJob = new AnalysisJobEntity(chat, Instant.now(), secondJobId);
+        secondJob.setJobStatus(JobStatus.IN_QUEUE);
+
+        when(telegramChatRepository.findById(1L)).thenReturn(Optional.of(chat));
+        when(jobRepository.findByChatAndJobStatusIn(chat, JobStatus.ACTIVE_STATUSES))
+                .thenReturn(List.of(firstJob, secondJob));
+
+        assertDoesNotThrow(() -> handler.handleCallback(TelegramFixtures.callbackQuery(1L, 42, "resign:" + firstJobId)));
+        assertDoesNotThrow(() -> handler.handleCallback(TelegramFixtures.callbackQuery(1L, 42, "resign:" + secondJobId)));
+
+        verify(jobRepository, org.mockito.Mockito.times(1)).findByChatAndJobStatusIn(chat, JobStatus.ACTIVE_STATUSES);
+        verify(telegramChatRepository, org.mockito.Mockito.times(1)).findById(1L);
     }
 
     @Test
@@ -87,7 +116,7 @@ class ResignCallbackHandlerTest {
                 .thenReturn(List.of(selectedJob, otherJob));
         when(jobCancellationService.cancel(selectedJob)).thenReturn(true);
 
-        selectionStore.toggle(new SelectionKey(1L, 42), selectedId.toString());
+        assertDoesNotThrow(() -> handler.handleCallback(TelegramFixtures.callbackQuery(1L, 42, "resign:" + selectedId)));
 
         CallbackQuery query = TelegramFixtures.callbackQuery(1L, 42, "resign:submit");
 

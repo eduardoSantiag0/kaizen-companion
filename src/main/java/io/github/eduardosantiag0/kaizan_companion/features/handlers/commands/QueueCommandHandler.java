@@ -9,6 +9,7 @@ import io.github.eduardosantiag0.kaizan_companion.domain.repositories.TelegramCh
 import io.github.eduardosantiag0.kaizan_companion.features.handlers.ICommandHandler;
 import io.github.eduardosantiag0.kaizan_companion.utils.MessageFormatter;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
+import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithKeyboard;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithText;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.Update;
@@ -16,6 +17,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class QueueCommandHandler implements ICommandHandler {
@@ -58,10 +60,15 @@ public class QueueCommandHandler implements ICommandHandler {
                                 JobStatus.ACTIVE_STATUSES
                         );
 
-        notificationService.sendMessageToChat(new ReplyWithText(
-                chatId, MessageFormatter.formatQueue(jobs)
+        String text = MessageFormatter.formatQueue(jobs);
+
+        if (jobs.isEmpty()) {
+            notificationService.sendMessageToChat(new ReplyWithText(chatId, text));
+            return;
+        }
+
+        notificationService.sendMessageToChat(new ReplyWithKeyboard(
+                chatId, text, ResignCommandHandler.buildKeyboard(jobs, Set.of())
         ));
-
-
     }
 }
