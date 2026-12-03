@@ -11,7 +11,11 @@ import io.github.eduardosantiag0.kaizan_companion.utils.MessageFormatter;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithKeyboard;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithText;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.PendingSelectionStore;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.SelectionKey;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.ToggleKeyboardFactory;
 import org.springframework.stereotype.Service;
+import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
@@ -25,11 +29,14 @@ public class QueueCommandHandler implements ICommandHandler {
     private final AnalysisJobRepository jobRepository;
     private final TelegramChatRepository telegramChatRepository;
     private final NotificationService notificationService;
+    private final PendingSelectionStore selectionStore;
 
-    public QueueCommandHandler(AnalysisJobRepository jobRepository, TelegramChatRepository telegramChatRepository, NotificationService notificationService) {
+    public QueueCommandHandler(AnalysisJobRepository jobRepository, TelegramChatRepository telegramChatRepository,
+                                NotificationService notificationService, PendingSelectionStore selectionStore) {
         this.jobRepository = jobRepository;
         this.telegramChatRepository = telegramChatRepository;
         this.notificationService = notificationService;
+        this.selectionStore = selectionStore;
     }
 
     @Override
@@ -67,8 +74,13 @@ public class QueueCommandHandler implements ICommandHandler {
             return;
         }
 
-        notificationService.sendMessageToChat(new ReplyWithKeyboard(
+        Message sent = notificationService.sendMessageToChat(new ReplyWithKeyboard(
                 chatId, text, ResignCommandHandler.buildKeyboard(jobs, Set.of())
         ));
+
+        if (sent != null) {
+            List<ToggleKeyboardFactory.Option> options = jobs.stream().map(ResignCommandHandler::toOption).toList();
+            selectionStore.seed(new SelectionKey(chatId, sent.getMessageId()), options);
+        }
     }
 }

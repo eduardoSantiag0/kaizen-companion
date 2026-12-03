@@ -15,6 +15,7 @@ import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageReplyMarkup;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
+import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
@@ -83,7 +84,7 @@ public class NotificationService {
         dispatch(message.chatId(), message.text());
     }
 
-    public void sendMessageToChat(ReplyWithKeyboard message) {
+    public Message sendMessageToChat(ReplyWithKeyboard message) {
         SendMessage request = SendMessage.builder()
                 .chatId(message.chatId())
                 .text(message.text())
@@ -91,8 +92,9 @@ public class NotificationService {
                 .build();
 
         try {
-            telegramClient.execute(request);
+            Message sent = telegramClient.execute(request);
             log.info("Mensagem com teclado enviada com sucesso para o chat {}", message.chatId());
+            return sent;
         } catch (TelegramApiException e) {
             log.error("Failed to send keyboard message to chat {}", message.chatId(), e);
             throw new ChatNotificationException(
@@ -131,10 +133,15 @@ public class NotificationService {
     }
 
     public void editText(Long chatId, Integer messageId, String text) {
+        editText(chatId, messageId, text, null);
+    }
+
+    public void editText(Long chatId, Integer messageId, String text, InlineKeyboardMarkup keyboard) {
         EditMessageText request = EditMessageText.builder()
                 .chatId(chatId)
                 .messageId(messageId)
                 .text(text)
+                .replyMarkup(keyboard)
                 .build();
 
         try {

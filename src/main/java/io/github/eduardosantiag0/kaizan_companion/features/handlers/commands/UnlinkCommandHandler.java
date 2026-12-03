@@ -9,9 +9,12 @@ import io.github.eduardosantiag0.kaizan_companion.features.handlers.ICommandHand
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithKeyboard;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithText;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.PendingSelectionStore;
+import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.SelectionKey;
 import io.github.eduardosantiag0.kaizan_companion.features.telegram.callbacks.ToggleKeyboardFactory;
 import io.github.eduardosantiag0.kaizan_companion.utils.MessageFormatter;
 import org.springframework.stereotype.Service;
+import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -27,12 +30,14 @@ public class UnlinkCommandHandler implements ICommandHandler {
     private final TelegramChatRepository telegramChatRepository;
     private final UserInfoRepository userInfoRepository;
     private final NotificationService notificationService;
+    private final PendingSelectionStore selectionStore;
 
     public UnlinkCommandHandler(TelegramChatRepository telegramChatRepository, UserInfoRepository userInfoRepository,
-                                 NotificationService notificationService) {
+                                 NotificationService notificationService, PendingSelectionStore selectionStore) {
         this.telegramChatRepository = telegramChatRepository;
         this.userInfoRepository = userInfoRepository;
         this.notificationService = notificationService;
+        this.selectionStore = selectionStore;
     }
 
     @Override
@@ -64,11 +69,15 @@ public class UnlinkCommandHandler implements ICommandHandler {
             return;
         }
 
-        notificationService.sendMessageToChat(new ReplyWithKeyboard(
+        Message sent = notificationService.sendMessageToChat(new ReplyWithKeyboard(
                 chatId,
                 MessageFormatter.unlinkPrompt(),
                 buildKeyboard(linkedTargets, Set.of())
         ));
+
+        if (sent != null) {
+            selectionStore.seed(new SelectionKey(chatId, sent.getMessageId()), toOptions(linkedTargets));
+        }
     }
 
     public static List<String> linkedTargets(TelegramChatEntity chat, UserInfoEntity userInfo) {

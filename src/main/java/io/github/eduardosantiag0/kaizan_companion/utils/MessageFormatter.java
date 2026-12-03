@@ -363,6 +363,19 @@ public class MessageFormatter {
         return builder.toString();
     }
 
+    public static String selectionExpired() {
+        return """
+            \n
+            ⌛ SESSION EXPIRED
+
+            You took too long to pick an option.
+
+            Run the command again to try once more.
+
+            ● ─── ◌ ─── ○
+            """;
+    }
+
     public static String unlinkPrompt() {
         return """
             \n

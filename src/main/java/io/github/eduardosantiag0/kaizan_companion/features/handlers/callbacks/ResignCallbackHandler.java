@@ -64,7 +64,7 @@ public class ResignCallbackHandler implements ICallbackHandler {
         List<ToggleKeyboardFactory.Option> options = selectionStore.optionsOrCompute(key, () -> loadOptions(chatId));
         Set<String> selected = selectionStore.toggle(key, action);
         notificationService.editKeyboard(chatId, messageId,
-                ToggleKeyboardFactory.build(PREFIX, options, selected, "✅ Cancel selected"));
+                ToggleKeyboardFactory.build(PREFIX, options, selected, ResignCommandHandler.CANCEL_SELECTED_LABEL));
     }
 
     private List<ToggleKeyboardFactory.Option> loadOptions(Long chatId) {
