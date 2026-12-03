@@ -56,7 +56,6 @@ public class NotificationService {
                 .build();
         try {
             telegramClient.execute(request);
-            popUpService.execute(message.chatId());
             log.info("Arquivo enviado com sucesso para o chat {}", message.chatId());
 
         } catch (TelegramApiException e) {
@@ -65,6 +64,10 @@ public class NotificationService {
                     "Could not deliver analysis file to chat " + message.chatId(), e
             );
         }
+    }
+
+    public void notifyAnalysisReady(Long chatId) {
+        popUpService.execute(chatId);
     }
 
     @Retryable(

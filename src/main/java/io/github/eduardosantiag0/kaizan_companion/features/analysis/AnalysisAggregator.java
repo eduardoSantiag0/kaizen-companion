@@ -171,6 +171,8 @@ public class AnalysisAggregator {
         if (sgfsInBytes[0] == null && sgfsInBytes[1] == null && sgfsInBytes[2] == null)
             return;
 
+        notificationService.notifyAnalysisReady(response.output().chatId());
+
         dispatchExternalDeliveries(chatEntity, sgfsInBytes);
     }
 
