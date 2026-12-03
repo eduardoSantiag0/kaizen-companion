@@ -60,6 +60,51 @@ class RunPodCancelClientTest {
     }
 
     @Test
+    void cancel_withRunPodsRealNonUuidJobId_doesNotFailToDeserialize() {
+        // Regression test: RunPod job ids look like "sync-7b963b87-...-u2", not a bare UUID.
+        // The id field used to be typed as java.util.UUID and threw on real ids, silently
+        // making every cancel attempt against an active job look like a failure.
+        Fixture fixture = newClient();
+        fixture.server().expect(requestTo(STATUS_URL + "/cancel"))
+                .andRespond(withSuccess(
+                        "{\"id\":\"sync-7b963b87-a81d-4a3b-9613-ee95f670ee64-u2\",\"status\":\"CANCELLED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        JobStatus status = fixture.client().cancel("sync-7b963b87-a81d-4a3b-9613-ee95f670ee64-u2");
+
+        assertEquals(JobStatus.CANCELLED, status);
+    }
+
+    @Test
+    void cancel_whenJobIsStillInProgress_treatsTheAcceptedRequestAsCancelled() {
+        // Regression test: RunPod echoes the job's current status, which can be IN_PROGRESS or
+        // IN_QUEUE right after a cancel request is accepted (the worker hasn't caught up yet).
+        // Status used to be typed as the JobStatus enum, which has no IN_PROGRESS value and threw.
+        Fixture fixture = newClient();
+        fixture.server().expect(requestTo(STATUS_URL + "/cancel"))
+                .andRespond(withSuccess(
+                        "{\"id\":\"sync-9f2b1c-e1\",\"status\":\"IN_PROGRESS\"}",
+                        MediaType.APPLICATION_JSON));
+
+        JobStatus status = fixture.client().cancel("sync-9f2b1c-e1");
+
+        assertEquals(JobStatus.CANCELLED, status);
+    }
+
+    @Test
+    void cancel_whenJobAlreadyCompletedBeforeTheCancelRequest_doesNotReportItAsCancelled() {
+        Fixture fixture = newClient();
+        fixture.server().expect(requestTo(STATUS_URL + "/cancel"))
+                .andRespond(withSuccess(
+                        "{\"id\":\"sync-9f2b1c-e1\",\"status\":\"COMPLETED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        JobStatus status = fixture.client().cancel("sync-9f2b1c-e1");
+
+        assertEquals(JobStatus.COMPLETED, status);
+    }
+
+    @Test
     void cancel_onOtherError_returnsNull() {
         Fixture fixture = newClient();
         fixture.server().expect(requestTo(STATUS_URL + "/cancel"))

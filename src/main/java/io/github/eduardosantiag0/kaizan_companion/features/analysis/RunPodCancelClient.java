@@ -39,7 +39,7 @@ public class RunPodCancelClient {
                     RunPodCancelledResponse.class
             );
 
-            return response == null ? null : response.status();
+            return response == null ? null : mapStatus(response.status());
         } catch (HttpClientErrorException.NotFound e) {
             log.info("Job {} não encontrado no RunPod/status-api ao cancelar — já concluído ou inexistente", correlationId);
             return JobStatus.CANCELLED;
@@ -47,5 +47,18 @@ public class RunPodCancelClient {
             log.warn("Falha ao cancelar job {} no RunPod/status-api: {}", correlationId, e.getMessage());
             return null;
         }
+    }
+
+
+    private JobStatus mapStatus(String rawStatus) {
+        if (rawStatus == null) {
+            return null;
+        }
+
+        return switch (rawStatus.toUpperCase()) {
+            case "COMPLETED" -> JobStatus.COMPLETED;
+            case "FAILED" -> JobStatus.FAILED;
+            default -> JobStatus.CANCELLED;
+        };
     }
 }
