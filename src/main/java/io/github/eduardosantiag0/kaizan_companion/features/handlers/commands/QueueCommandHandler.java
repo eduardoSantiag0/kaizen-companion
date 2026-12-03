@@ -15,9 +15,7 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.io.IOException;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 
 @Service
 public class QueueCommandHandler implements ICommandHandler {
@@ -31,12 +29,6 @@ public class QueueCommandHandler implements ICommandHandler {
         this.telegramChatRepository = telegramChatRepository;
         this.notificationService = notificationService;
     }
-
-    private static final Set<JobStatus> ACTIVE_STATUS =
-            EnumSet.of(
-                    JobStatus.ANALYSIS_REQUESTED,
-                    JobStatus.IN_QUEUE
-            );
 
     @Override
     public ECommands getCommand() {
@@ -63,7 +55,7 @@ public class QueueCommandHandler implements ICommandHandler {
                 jobRepository
                         .findByChatAndJobStatusIn(
                                 entity,
-                                ACTIVE_STATUS
+                                JobStatus.ACTIVE_STATUSES
                         );
 
         notificationService.sendMessageToChat(new ReplyWithText(

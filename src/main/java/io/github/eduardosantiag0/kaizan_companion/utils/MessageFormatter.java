@@ -87,7 +87,7 @@ public class MessageFormatter {
 
             /add_email — Receive reviews by email
             /add_google_drive — Save to Google Drive
-            /unlink email|ogs|drive — Remove a connection
+            /unlink — Remove a connection
 
             ━━━━━━━━━━━━━━━━━━━━━
 
@@ -294,6 +294,130 @@ public class MessageFormatter {
 
     public static String formatLinkGoogle(String url) {
         return "Click on the following link to connect: \n" + url;
+    }
+
+    public static String resignPrompt() {
+        return """
+            \n
+            ⏳ CANCEL ANALYSIS
+            ━━━━━━━━━━━━━━━━━━━
+
+            Select the jobs you want to cancel,
+            then tap Cancel selected.
+            """;
+    }
+
+    public static String resignNoActiveJobs() {
+        return """
+            \n
+            ✓ NOTHING TO CANCEL
+
+            You have no pending analyses.
+
+            ● ─── ◉ ─── ○
+            """;
+    }
+
+    public static String jobOptionLabel(AnalysisJobEntity job) {
+        String shortId = job.getCorrelationId().toString().substring(0, 8);
+
+        String status = switch (job.getJobStatus()) {
+            case ANALYSIS_REQUESTED -> "Requested";
+            case IN_QUEUE -> "In queue";
+            default -> job.getJobStatus().toString();
+        };
+
+        return shortId + " — " + status;
+    }
+
+    public static String resignConfirmation(List<AnalysisJobEntity> cancelled, List<AnalysisJobEntity> failed) {
+        if (cancelled.isEmpty() && failed.isEmpty()) {
+            return """
+                \n
+                ◌ NOTHING SELECTED
+
+                No job was cancelled.
+
+                ● ─── ◉ ─── ○
+                """;
+        }
+
+        StringBuilder builder = new StringBuilder("""
+            \n
+            ✓ CANCELLATION COMPLETE
+            ━━━━━━━━━━━━━━━━━━━━━━━
+
+            """);
+
+        for (AnalysisJobEntity job : cancelled) {
+            builder.append("  ✓ ").append(jobOptionLabel(job)).append("\n");
+        }
+
+        if (!failed.isEmpty()) {
+            builder.append("\nCould not cancel:\n");
+            for (AnalysisJobEntity job : failed) {
+                builder.append("  ✕ ").append(jobOptionLabel(job)).append("\n");
+            }
+        }
+
+        return builder.toString();
+    }
+
+    public static String unlinkPrompt() {
+        return """
+            \n
+            ⛩ UNLINK ACCOUNTS
+            ━━━━━━━━━━━━━━━━━━━
+
+            Select what you want to unlink,
+            then tap Unlink selected.
+            """;
+    }
+
+    public static String unlinkNoLinkedAccounts() {
+        return """
+            \n
+            ✓ NOTHING LINKED
+
+            You have no linked accounts or email.
+
+            ● ─── ◉ ─── ○
+            """;
+    }
+
+    public static String unlinkOptionLabel(String target) {
+        return switch (target) {
+            case "email" -> "Email";
+            case "ogs" -> "OGS account";
+            case "drive" -> "Google Drive";
+            default -> target;
+        };
+    }
+
+    public static String unlinkConfirmation(List<String> targets) {
+        if (targets.isEmpty()) {
+            return """
+                \n
+                ◌ NOTHING SELECTED
+
+                No account was unlinked.
+
+                ● ─── ◉ ─── ○
+                """;
+        }
+
+        StringBuilder builder = new StringBuilder("""
+            \n
+            ✓ UNLINKED
+            ━━━━━━━━━━━
+
+            """);
+
+        for (String target : targets) {
+            builder.append("  ✓ ").append(unlinkOptionLabel(target)).append("\n");
+        }
+
+        return builder.toString();
     }
 
     public static String noHistory() {

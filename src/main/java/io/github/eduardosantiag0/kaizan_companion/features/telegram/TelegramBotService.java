@@ -5,6 +5,7 @@ package io.github.eduardosantiag0.kaizan_companion.features.telegram;
 
 import io.github.eduardosantiag0.kaizan_companion.exceptions.commands.UnknownCommandException;
 import io.github.eduardosantiag0.kaizan_companion.exceptions.telegram.CommandMisuseException;
+import io.github.eduardosantiag0.kaizan_companion.features.handlers.ICallbackHandler;
 import io.github.eduardosantiag0.kaizan_companion.features.handlers.InputFileService;
 import io.github.eduardosantiag0.kaizan_companion.features.handlers.commands.*;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.commands.BotCommand;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -49,6 +51,7 @@ public class TelegramBotService
     private final AddDgsCommandHandler addDgsCommandHandler;
     private final AddGoogleDriveCommandHandler addGoogleDriveCommandHandler;
     private final InputFileService inputFileService;
+    private final List<ICallbackHandler> callbackHandlers;
 
 
     public TelegramBotService(
@@ -56,7 +59,7 @@ public class TelegramBotService
             @Value("${telegram.bot.token}") String botToken,
             StartCommandHandler startCommandHandler,
             StudyCommandHandler studyCommandHandler,
-            TelegramClient telegramClient, AddOgsCommandHandler addOgsCommandHandler, LastGameCommandHandler lastGameCommandHandler, NotificationService notificationService, ResignCommandHandler resignCommandHandler, CollectionCommandHandler collectionCommandHandler, RandomCommandHandler randomCommandHandler, QueueCommandHandler queueCommandHandler, AddEmailCommandHandler addEmailCommandHandler, MyProfileCommandHandler myProfileCommandHandler, UnlinkCommandHandler unlinkCommandHandler, AddDgsCommandHandler addDgsCommandHandler, AddGoogleDriveCommandHandler addGoogleDriveCommandHandler, InputFileService inputFileService) {
+            TelegramClient telegramClient, AddOgsCommandHandler addOgsCommandHandler, LastGameCommandHandler lastGameCommandHandler, NotificationService notificationService, ResignCommandHandler resignCommandHandler, CollectionCommandHandler collectionCommandHandler, RandomCommandHandler randomCommandHandler, QueueCommandHandler queueCommandHandler, AddEmailCommandHandler addEmailCommandHandler, MyProfileCommandHandler myProfileCommandHandler, UnlinkCommandHandler unlinkCommandHandler, AddDgsCommandHandler addDgsCommandHandler, AddGoogleDriveCommandHandler addGoogleDriveCommandHandler, InputFileService inputFileService, List<ICallbackHandler> callbackHandlers) {
         this.botName = botName;
         this.botToken = botToken;
         this.startCommandHandler = startCommandHandler;
@@ -74,6 +77,7 @@ public class TelegramBotService
         this.addDgsCommandHandler = addDgsCommandHandler;
         this.addGoogleDriveCommandHandler = addGoogleDriveCommandHandler;
         this.inputFileService = inputFileService;
+        this.callbackHandlers = callbackHandlers;
     }
 
 
@@ -106,6 +110,11 @@ public class TelegramBotService
 
 
     private void handle(Update update) throws TelegramApiException, IOException, CommandMisuseException{
+        if (update.hasCallbackQuery()) {
+            routeCallback(update.getCallbackQuery());
+            return;
+        }
+
         if (update.getMessage() == null || update.getMessage().getText() == null) {
             logger.debug("Ignoring update {} without a text message", update.getUpdateId());
             return;
@@ -173,6 +182,25 @@ public class TelegramBotService
                 throw new UnknownCommandException("Your commando does not exist");
             }
         }
+    }
+
+    private void routeCallback(CallbackQuery query) throws TelegramApiException {
+        String data = query.getData();
+
+        if (data == null) {
+            return;
+        }
+
+        String prefix = data.split(":", 2)[0];
+
+        for (ICallbackHandler callbackHandler : callbackHandlers) {
+            if (callbackHandler.getPrefix().equals(prefix)) {
+                callbackHandler.handleCallback(query);
+                return;
+            }
+        }
+
+        logger.warn("No callback handler registered for prefix '{}'", prefix);
     }
 
 }

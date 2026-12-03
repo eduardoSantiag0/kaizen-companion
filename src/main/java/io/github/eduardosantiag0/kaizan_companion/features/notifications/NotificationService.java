@@ -2,15 +2,20 @@ package io.github.eduardosantiag0.kaizan_companion.features.notifications;
 
 import io.github.eduardosantiag0.kaizan_companion.exceptions.telegram.ChatNotificationException;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithFile;
+import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithKeyboard;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithText;
 import io.github.eduardosantiag0.kaizan_companion.utils.FilenamePattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageReplyMarkup;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
@@ -76,6 +81,70 @@ public class NotificationService {
 
     public void sendErrorMessage(ReplyWithText message) {
         dispatch(message.chatId(), message.text());
+    }
+
+    public void sendMessageToChat(ReplyWithKeyboard message) {
+        SendMessage request = SendMessage.builder()
+                .chatId(message.chatId())
+                .text(message.text())
+                .replyMarkup(message.keyboard())
+                .build();
+
+        try {
+            telegramClient.execute(request);
+            log.info("Mensagem com teclado enviada com sucesso para o chat {}", message.chatId());
+        } catch (TelegramApiException e) {
+            log.error("Failed to send keyboard message to chat {}", message.chatId(), e);
+            throw new ChatNotificationException(
+                    "Could not deliver keyboard message to chat " + message.chatId(), e
+            );
+        }
+    }
+
+    public void answerCallback(String callbackQueryId) {
+        AnswerCallbackQuery request = AnswerCallbackQuery.builder()
+                .callbackQueryId(callbackQueryId)
+                .build();
+
+        try {
+            telegramClient.execute(request);
+        } catch (TelegramApiException e) {
+            log.error("Failed to answer callback query {}", callbackQueryId, e);
+        }
+    }
+
+    public void editKeyboard(Long chatId, Integer messageId, InlineKeyboardMarkup keyboard) {
+        EditMessageReplyMarkup request = EditMessageReplyMarkup.builder()
+                .chatId(chatId)
+                .messageId(messageId)
+                .replyMarkup(keyboard)
+                .build();
+
+        try {
+            telegramClient.execute(request);
+        } catch (TelegramApiException e) {
+            log.error("Failed to update keyboard for chat {} message {}", chatId, messageId, e);
+            throw new ChatNotificationException(
+                    "Could not update keyboard for chat " + chatId, e
+            );
+        }
+    }
+
+    public void editText(Long chatId, Integer messageId, String text) {
+        EditMessageText request = EditMessageText.builder()
+                .chatId(chatId)
+                .messageId(messageId)
+                .text(text)
+                .build();
+
+        try {
+            telegramClient.execute(request);
+        } catch (TelegramApiException e) {
+            log.error("Failed to update message text for chat {} message {}", chatId, messageId, e);
+            throw new ChatNotificationException(
+                    "Could not update message for chat " + chatId, e
+            );
+        }
     }
 
     private void dispatch(Long chatId, String text) {

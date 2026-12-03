@@ -1,15 +1,19 @@
 package io.github.eduardosantiag0.kaizan_companion.features.handlers.commands;
 
 import io.github.eduardosantiag0.kaizan_companion.domain.entities.AnalysisJobEntity;
+import io.github.eduardosantiag0.kaizan_companion.domain.entities.JobStatus;
 import io.github.eduardosantiag0.kaizan_companion.domain.entities.TelegramChatEntity;
 import io.github.eduardosantiag0.kaizan_companion.domain.repositories.AnalysisJobRepository;
-import io.github.eduardosantiag0.kaizan_companion.features.analysis.JobCancellationService;
+import io.github.eduardosantiag0.kaizan_companion.domain.repositories.TelegramChatRepository;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
+import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithKeyboard;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.replies.ReplyWithText;
 import io.github.eduardosantiag0.kaizan_companion.support.TelegramFixtures;
 import org.junit.jupiter.api.Test;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,60 +24,56 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-
 class ResignCommandHandlerTest {
 
     @Test
-    void executeCommand_onMissingArgument_mustReplyWithUsage_insteadOfThrowing() {
+    void executeCommand_withNoActiveJobs_repliesWithNothingToCancel() {
         NotificationService notificationService = mock(NotificationService.class);
         AnalysisJobRepository jobRepository = mock(AnalysisJobRepository.class);
-        ResignCommandHandler handler = new ResignCommandHandler(
-                notificationService, mock(JobCancellationService.class), jobRepository);
+        TelegramChatRepository telegramChatRepository = mock(TelegramChatRepository.class);
+        ResignCommandHandler handler = new ResignCommandHandler(notificationService, jobRepository, telegramChatRepository);
+
+        when(telegramChatRepository.findById(1L)).thenReturn(Optional.empty());
+        when(jobRepository.findByChatAndJobStatusIn(any(), any())).thenReturn(List.of());
 
         var update = TelegramFixtures.textUpdate(1L, "/resign");
 
         assertDoesNotThrow(() -> handler.executeCommand(update));
-        verify(notificationService).sendErrorMessage(any(ReplyWithText.class));
-    }
-
-    @Test
-    void executeCommand_onUnknownCorrelationId_repliesNotCancelled_insteadOfThrowing() {
-        NotificationService notificationService = mock(NotificationService.class);
-        AnalysisJobRepository jobRepository = mock(AnalysisJobRepository.class);
-        JobCancellationService jobCancellationService = mock(JobCancellationService.class);
-        ResignCommandHandler handler = new ResignCommandHandler(notificationService, jobCancellationService, jobRepository);
-
-        UUID correlationId = UUID.randomUUID();
-        when(jobRepository.findByCorrelationId(correlationId)).thenReturn(Optional.empty());
-
-        var update = TelegramFixtures.textUpdate(1L, "/resign " + correlationId);
-
-        assertDoesNotThrow(() -> handler.executeCommand(update));
 
         verify(notificationService).sendMessageToChat(argThat((ReplyWithText reply) ->
-                reply.text().contains("not possible to cancel")));
+                reply.text().contains("NOTHING TO CANCEL")));
     }
 
     @Test
-    void executeCommand_onKnownCorrelationId_cancelsTheResolvedJob_notTheTypedText() {
+    void executeCommand_withActiveJobs_sendsKeyboardListingEachJobByCorrelationId() {
         NotificationService notificationService = mock(NotificationService.class);
         AnalysisJobRepository jobRepository = mock(AnalysisJobRepository.class);
-        JobCancellationService jobCancellationService = mock(JobCancellationService.class);
-        ResignCommandHandler handler = new ResignCommandHandler(notificationService, jobCancellationService, jobRepository);
+        TelegramChatRepository telegramChatRepository = mock(TelegramChatRepository.class);
+        ResignCommandHandler handler = new ResignCommandHandler(notificationService, jobRepository, telegramChatRepository);
 
         TelegramChatEntity chat = new TelegramChatEntity(1L, "Ana", "ana", "private", false);
         UUID correlationId = UUID.randomUUID();
         AnalysisJobEntity job = new AnalysisJobEntity(chat, Instant.now(), correlationId);
+        job.setJobStatus(JobStatus.IN_QUEUE);
 
-        when(jobRepository.findByCorrelationId(correlationId)).thenReturn(Optional.of(job));
-        when(jobCancellationService.cancel(job)).thenReturn(true);
+        when(telegramChatRepository.findById(1L)).thenReturn(Optional.of(chat));
+        when(jobRepository.findByChatAndJobStatusIn(chat, JobStatus.ACTIVE_STATUSES)).thenReturn(List.of(job));
 
-        var update = TelegramFixtures.textUpdate(1L, "/resign " + correlationId);
+        var update = TelegramFixtures.textUpdate(1L, "/resign");
 
         assertDoesNotThrow(() -> handler.executeCommand(update));
 
-        verify(jobCancellationService).cancel(job);
-        verify(notificationService).sendMessageToChat(argThat((ReplyWithText reply) ->
-                reply.text().contains("was cancelled")));
+        verify(notificationService).sendMessageToChat(argThat((ReplyWithKeyboard reply) -> {
+            List<InlineKeyboardButton> buttons = reply.keyboard().getKeyboard().stream()
+                    .flatMap(List::stream)
+                    .toList();
+
+            boolean hasOptionButton = buttons.stream()
+                    .anyMatch(button -> button.getCallbackData().equals("resign:" + correlationId));
+            boolean hasSubmitButton = buttons.stream()
+                    .anyMatch(button -> button.getCallbackData().equals("resign:submit"));
+
+            return hasOptionButton && hasSubmitButton;
+        }));
     }
 }

@@ -1,11 +1,15 @@
 package io.github.eduardosantiag0.kaizan_companion.features.telegram;
 
+import io.github.eduardosantiag0.kaizan_companion.features.handlers.ICallbackHandler;
 import io.github.eduardosantiag0.kaizan_companion.features.handlers.InputFileService;
 import io.github.eduardosantiag0.kaizan_companion.features.handlers.commands.*;
 import io.github.eduardosantiag0.kaizan_companion.features.notifications.NotificationService;
 import io.github.eduardosantiag0.kaizan_companion.support.TelegramFixtures;
 import org.junit.jupiter.api.Test;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,11 +18,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class TelegramBotServiceTest {
 
     private TelegramBotService newService(StudyCommandHandler studyCommandHandler,
                                            NotificationService notificationService) {
+        return newService(studyCommandHandler, notificationService, List.of());
+    }
+
+    private TelegramBotService newService(StudyCommandHandler studyCommandHandler,
+                                           NotificationService notificationService,
+                                           List<ICallbackHandler> callbackHandlers) {
         return new TelegramBotService(
                 "KaizanBot",
                 "dummy-token",
@@ -37,7 +48,8 @@ class TelegramBotServiceTest {
                 mock(UnlinkCommandHandler.class),
                 mock(AddDgsCommandHandler.class),
                 mock(AddGoogleDriveCommandHandler.class),
-                mock(InputFileService.class)
+                mock(InputFileService.class),
+                callbackHandlers
         );
     }
 
@@ -106,5 +118,29 @@ class TelegramBotServiceTest {
         assertDoesNotThrow(() -> service.consume(update));
         verify(studyCommandHandler, never()).executeCommand(any());
         verify(notificationService).sendErrorMessage(any());
+    }
+
+    @Test
+    void consume_whenUpdateIsACallbackQuery_mustRouteToTheMatchingHandlerByPrefix() throws Exception {
+        NotificationService notificationService = mock(NotificationService.class);
+        StudyCommandHandler studyCommandHandler = mock(StudyCommandHandler.class);
+
+        ICallbackHandler resignHandler = mock(ICallbackHandler.class);
+        when(resignHandler.getPrefix()).thenReturn("resign");
+        ICallbackHandler unlinkHandler = mock(ICallbackHandler.class);
+        when(unlinkHandler.getPrefix()).thenReturn("unlink");
+
+        TelegramBotService service = newService(studyCommandHandler, notificationService,
+                List.of(resignHandler, unlinkHandler));
+
+        CallbackQuery query = TelegramFixtures.callbackQuery(1L, 42, "resign:submit");
+        var update = new org.telegram.telegrambots.meta.api.objects.Update();
+        update.setCallbackQuery(query);
+
+        assertDoesNotThrow(() -> service.consume(update));
+
+        verify(resignHandler).handleCallback(query);
+        verify(unlinkHandler, never()).handleCallback(any());
+        verifyNoInteractions(notificationService);
     }
 }
