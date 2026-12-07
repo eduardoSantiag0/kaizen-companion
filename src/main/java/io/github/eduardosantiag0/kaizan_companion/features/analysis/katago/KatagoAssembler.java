@@ -19,8 +19,8 @@ import java.util.Set;
 @Component
 public class KatagoAssembler {
 
-    private static final int BEST_CANDIDATES_LIMIT = 10;
-    private static final int VARIATION_MOVES_LIMIT = 11;
+    private static final int BEST_CANDIDATES_LIMIT = 15;
+    private static final int VARIATION_MOVES_LIMIT = 15;
 
     private static final SgfParser sgfParser = new SgfParser();
 

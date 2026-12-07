@@ -226,11 +226,11 @@ public class PracticeService {
     }
 
     private void validateRange(PreferencesDto preferences) {
-        if (preferences.topVariants() < 1 || preferences.topVariants() > 5) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "topVariants must be between 1 and 5");
+        if (preferences.topVariants() < 1 || preferences.topVariants() > 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "topVariants must be between 1 and 8");
         }
-        if (preferences.continuationDepth() < 2 || preferences.continuationDepth() > 10) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "continuationDepth must be between 2 and 10");
+        if (preferences.continuationDepth() < 2 || preferences.continuationDepth() > 14) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "continuationDepth must be between 2 and 14");
         }
         if (preferences.exerciseCount() < 1 || preferences.exerciseCount() > 10) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "exerciseCount must be between 1 and 10");

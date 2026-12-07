@@ -356,12 +356,12 @@ class PracticeServiceTest {
     @Test
     void getPreferences_withSavedPreferences_returnsThem() {
         when(chatRepository.findById(1L)).thenReturn(Optional.of(chat()));
-        when(preferencesRepository.findById(1L)).thenReturn(Optional.of(new PracticePreferencesEntity(1L, 5, 10, 7, "mixed")));
+        when(preferencesRepository.findById(1L)).thenReturn(Optional.of(new PracticePreferencesEntity(1L, 8, 14, 7, "mixed")));
 
         PreferencesDto preferences = service.getPreferences(1L);
 
-        assertEquals(5, preferences.topVariants());
-        assertEquals(10, preferences.continuationDepth());
+        assertEquals(8, preferences.topVariants());
+        assertEquals(14, preferences.continuationDepth());
         assertEquals(7, preferences.exerciseCount());
         assertEquals("mixed", preferences.exerciseSource());
     }
@@ -370,14 +370,14 @@ class PracticeServiceTest {
     void setPreferences_onOutOfRangeTopVariants_throwsBadRequest() {
         when(chatRepository.findById(1L)).thenReturn(Optional.of(chat()));
 
-        assertThrows(ResponseStatusException.class, () -> service.setPreferences(1L, new PreferencesDto(6, 4, 5, "own")));
+        assertThrows(ResponseStatusException.class, () -> service.setPreferences(1L, new PreferencesDto(9, 4, 5, "own")));
     }
 
     @Test
     void setPreferences_onOutOfRangeContinuationDepth_throwsBadRequest() {
         when(chatRepository.findById(1L)).thenReturn(Optional.of(chat()));
 
-        assertThrows(ResponseStatusException.class, () -> service.setPreferences(1L, new PreferencesDto(3, 11, 5, "own")));
+        assertThrows(ResponseStatusException.class, () -> service.setPreferences(1L, new PreferencesDto(3, 15, 5, "own")));
     }
 
     @Test
