@@ -124,6 +124,18 @@ public class PracticeService {
     }
 
     @Transactional
+    public void deleteSession(Long telegramUserId, UUID sessionId) {
+        TelegramChatEntity chat = requireChat(telegramUserId);
+        SessionEntity session = sessionRepository.findByIdAndChat(sessionId, chat)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
+        if ("daily".equals(session.getKind())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete the daily session");
+        }
+        practiceExerciseRepository.deleteBySession(session);
+        sessionRepository.delete(session);
+    }
+
+    @Transactional
     public void recordResult(Long telegramUserId, UUID sessionId, UUID exerciseId) {
         TelegramChatEntity chat = requireChat(telegramUserId);
         // Serialize result updates within the session so concurrent completions

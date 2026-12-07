@@ -57,7 +57,12 @@ public class WebConfig implements WebMvcConfigurer {
 
         registry.addMapping("/kaizan/api/v1/practice/sessions/*")
                 .allowedOrigins(miniAppOrigin)
-                .allowedMethods("GET")
+                .allowedMethods("GET", "DELETE")
+                .allowedHeaders("Authorization");
+
+        registry.addMapping("/kaizan/api/v1/practice/random")
+                .allowedOrigins(miniAppOrigin)
+                .allowedMethods("POST")
                 .allowedHeaders("Authorization");
 
         registry.addMapping("/kaizan/api/v1/practice/sessions/*/exercises/*/result")

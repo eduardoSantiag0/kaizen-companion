@@ -3,6 +3,7 @@ package io.github.eduardosantiag0.kaizan_companion.miniapp.practice;
 import io.github.eduardosantiag0.kaizan_companion.miniapp.TelegramInitDataService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -114,6 +115,21 @@ public class PracticeController {
         return service.getSession(telegramUserId, sessionId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("sessions/{sessionId}")
+    public ResponseEntity<Void> deleteSession(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @PathVariable UUID sessionId
+    ) {
+        if (authorization == null || !authorization.startsWith("tma ")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        String initData = authorization.substring(4);
+        Long telegramUserId = telegramInitDataService.validateAndGetUserId(initData);
+
+        service.deleteSession(telegramUserId, sessionId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("sessions/{sessionId}/exercises/{exerciseId}/result")

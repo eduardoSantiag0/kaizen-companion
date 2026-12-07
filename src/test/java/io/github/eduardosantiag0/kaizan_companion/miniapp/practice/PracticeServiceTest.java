@@ -696,6 +696,41 @@ class PracticeServiceTest {
         assertEquals(healthy.getId(), dto.exercises().get(0).id());
     }
 
+    @Test
+    void deleteSession_onGeneratedSession_deletesItsExercisesThenTheSessionItself() {
+        TelegramChatEntity chat = chat();
+        when(chatRepository.findById(1L)).thenReturn(Optional.of(chat));
+        UUID sessionId = UUID.randomUUID();
+        SessionEntity session = new SessionEntity(chat, TODAY, "generated");
+        when(sessionRepository.findByIdAndChat(sessionId, chat)).thenReturn(Optional.of(session));
+
+        service.deleteSession(1L, sessionId);
+
+        verify(exerciseRepository).deleteBySession(session);
+        verify(sessionRepository).delete(session);
+    }
+
+    @Test
+    void deleteSession_onTheDailySession_refusesToDeleteIt() {
+        TelegramChatEntity chat = chat();
+        when(chatRepository.findById(1L)).thenReturn(Optional.of(chat));
+        UUID sessionId = UUID.randomUUID();
+        SessionEntity session = new SessionEntity(chat, TODAY, "daily");
+        when(sessionRepository.findByIdAndChat(sessionId, chat)).thenReturn(Optional.of(session));
+
+        assertThrows(ResponseStatusException.class, () -> service.deleteSession(1L, sessionId));
+        verify(sessionRepository, never()).delete(any());
+    }
+
+    @Test
+    void deleteSession_onSessionNotOwnedByChat_throwsNotFound() {
+        when(chatRepository.findById(1L)).thenReturn(Optional.of(chat()));
+        UUID sessionId = UUID.randomUUID();
+        when(sessionRepository.findByIdAndChat(sessionId, chat())).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> service.deleteSession(1L, sessionId));
+    }
+
     private SessionEntity completedSessionWithOneExercise(TelegramChatEntity chat, LocalDate date) {
         SessionEntity session = new SessionEntity(chat, date, "daily");
         session.setCompleted(true);

@@ -26,4 +26,6 @@ public interface PracticeExerciseRepository extends JpaRepository<PracticeExerci
     boolean existsBySessionAndCompletedFalse(SessionEntity session);
 
     List<PracticeExerciseEntity> findBySession_Chat(TelegramChatEntity chat);
+
+    void deleteBySession(SessionEntity session);
 }
